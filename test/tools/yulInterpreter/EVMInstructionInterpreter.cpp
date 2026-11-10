@@ -499,6 +499,9 @@ u256 EVMInstructionInterpreter::eval(
 	case Instruction::SIGPARAM:
 	case Instruction::SIGDATACOPY:
 		solUnimplemented("EIP-8141 not yet supported by Yul interpreter.");
+	case Instruction::TXTRACE:
+	case Instruction::EVENTDATACOPY:
+		solUnimplemented("EIP-7906 not yet supported by Yul interpreter.");
 	}
 
 	util::unreachable();
