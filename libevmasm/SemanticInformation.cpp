@@ -113,7 +113,6 @@ std::vector<SemanticInformation::Operation> SemanticInformation::readWriteOperat
 	case Instruction::CALLDATACOPY:
 	case Instruction::RETURNDATACOPY:
 	case Instruction::FRAMEDATACOPY:
-	case Instruction::SIGDATACOPY:
 	{
 		assertThrow(memory(_instruction) == Effect::Write, OptimizerException, "");
 		assertThrow(storage(_instruction) == Effect::None, OptimizerException, "");
@@ -444,7 +443,6 @@ SemanticInformation::Effect SemanticInformation::memory(Instruction _instruction
 	case Instruction::DELEGATECALL:
 	case Instruction::STATICCALL:
 	case Instruction::FRAMEDATACOPY:
-	case Instruction::SIGDATACOPY:
 		return SemanticInformation::Write;
 
 	case Instruction::CREATE:
@@ -598,8 +596,7 @@ bool SemanticInformation::invalidInPureFunctions(Instruction _instruction)
 	case Instruction::FRAMEPARAM:
 	case Instruction::FRAMEDATALOAD:
 	case Instruction::FRAMEDATACOPY:
-	case Instruction::SIGPARAM:
-	case Instruction::SIGDATACOPY:
+	case Instruction::HASCLAIM:
 		return true;
 	default:
 		break;

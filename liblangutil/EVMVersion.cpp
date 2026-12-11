@@ -68,8 +68,7 @@ bool EVMVersion::hasOpcode(Instruction _opcode) const
 	case Instruction::FRAMEDATALOAD:
 	case Instruction::FRAMEDATACOPY:
 	case Instruction::FRAMEPARAM:
-	case Instruction::SIGPARAM:
-	case Instruction::SIGDATACOPY:
+	case Instruction::HASCLAIM:
 		return hasEIP8141Opcodes();
 	default:
 		return true;

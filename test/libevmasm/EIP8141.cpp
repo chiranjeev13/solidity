@@ -17,7 +17,7 @@
 // SPDX-License-Identifier: GPL-3.0
 /**
  * Tests covering the EIP-8141 (Frame Transaction) opcode wiring:
- * APPROVE, TXPARAM, FRAMEDATALOAD, FRAMEDATACOPY, FRAMEPARAM, SIGPARAM, SIGDATACOPY.
+ * APPROVE, TXPARAM, FRAMEDATALOAD, FRAMEDATACOPY, FRAMEPARAM, HASCLAIM.
  */
 
 #include <libevmasm/AssemblyItem.h>
@@ -52,14 +52,13 @@ namespace
 		Tier tier;
 	};
 
-	std::array<OpcodeSpec, 7> const c_eip8141Opcodes = {{
+	std::array<OpcodeSpec, 6> const c_eip8141Opcodes = {{
 		{Instruction::APPROVE,       "APPROVE",       0xaa, 3, 0, true,  Tier::Zero},
 		{Instruction::TXPARAM,       "TXPARAM",       0xb0, 1, 1, false, Tier::Base},
 		{Instruction::FRAMEDATALOAD, "FRAMEDATALOAD", 0xb1, 2, 1, false, Tier::VeryLow},
 		{Instruction::FRAMEDATACOPY, "FRAMEDATACOPY", 0xb2, 4, 0, true,  Tier::VeryLow},
 		{Instruction::FRAMEPARAM,    "FRAMEPARAM",    0xb3, 2, 1, false, Tier::Base},
-		{Instruction::SIGPARAM,      "SIGPARAM",      0xb4, 2, 1, false, Tier::Base},
-		{Instruction::SIGDATACOPY,   "SIGDATACOPY",   0xb5, 4, 0, true,  Tier::VeryLow},
+		{Instruction::HASCLAIM,      "HASCLAIM",      0xb4, 3, 1, false, Tier::VeryLow},
 	}};
 	/// Meters @a _instruction on a fresh gas meter after pushing @a _operands, bottom-most operand
 	/// first, and returns the total cost including the pushes. The items are kept alive for the
@@ -195,35 +194,31 @@ BOOST_AUTO_TEST_CASE(flag_does_not_appear_in_all_versions)
 
 BOOST_AUTO_TEST_CASE(static_gas_costs_match_spec)
 {
-	// EIP-8141 spec: TXPARAM = 2, FRAMEPARAM = 2, SIGPARAM = 2 (Base tier),
-	// FRAMEDATALOAD = 3 (VeryLow).
+	// EIP-8141 spec: TXPARAM = 2, FRAMEPARAM = 2 (Base tier),
+	// FRAMEDATALOAD = 3, HASCLAIM = 3 (VeryLow).
 	BOOST_CHECK_EQUAL(GasMeter::runGas(Instruction::TXPARAM, EVMVersion::osaka().withEIP8141()), 2);
 	BOOST_CHECK_EQUAL(GasMeter::runGas(Instruction::FRAMEPARAM, EVMVersion::osaka().withEIP8141()), 2);
-	BOOST_CHECK_EQUAL(GasMeter::runGas(Instruction::SIGPARAM, EVMVersion::osaka().withEIP8141()), 2);
 	BOOST_CHECK_EQUAL(GasMeter::runGas(Instruction::FRAMEDATALOAD, EVMVersion::osaka().withEIP8141()), 3);
-	// The copy instructions' static portion is 3; the dynamic portion (per-word + memory
-	// expansion) is covered by copy_instructions_priced_like_calldatacopy below.
+	BOOST_CHECK_EQUAL(GasMeter::runGas(Instruction::HASCLAIM, EVMVersion::osaka().withEIP8141()), 3);
+	// The static portion of FRAMEDATACOPY is 3; the dynamic portion (per-word + memory
+	// expansion) is covered by framedatacopy_priced_like_calldatacopy below.
 	BOOST_CHECK_EQUAL(GasMeter::runGas(Instruction::FRAMEDATACOPY, EVMVersion::osaka().withEIP8141()), 3);
-	BOOST_CHECK_EQUAL(GasMeter::runGas(Instruction::SIGDATACOPY, EVMVersion::osaka().withEIP8141()), 3);
 }
 
-BOOST_AUTO_TEST_CASE(copy_instructions_priced_like_calldatacopy)
+BOOST_AUTO_TEST_CASE(framedatacopy_priced_like_calldatacopy)
 {
-	// The spec prices FRAMEDATACOPY and SIGDATACOPY exactly as CALLDATACOPY: the fixed cost of 3,
+	// The spec prices FRAMEDATACOPY exactly as CALLDATACOPY: the fixed cost of 3,
 	// the per-word copy cost and the standard memory expansion cost.
-	// Operands bottom-up: the frame or signature index, then length, dataOffset and memOffset on
+	// Operands bottom-up: the frame index, then length, dataOffset and memOffset on
 	// top. CALLDATACOPY reads the same three top-most operands, so it can be metered with the
 	// identical sequence and used as the reference.
 	std::vector<u256> const operands{u256(3), u256(64), u256(0), u256(128)};
 	EVMVersion const version = EVMVersion::osaka().withEIP8141();
 	GasMeter::GasConsumption const reference = instructionGas(operands, Instruction::CALLDATACOPY, version);
 	BOOST_REQUIRE(!reference.isInfinite);
-	for (auto instruction: {Instruction::FRAMEDATACOPY, Instruction::SIGDATACOPY})
-	{
-		GasMeter::GasConsumption const gas = instructionGas(operands, instruction, version);
-		BOOST_CHECK_MESSAGE(!gas.isInfinite, instructionInfo(instruction, version).name + " has unbounded gas cost");
-		BOOST_CHECK_EQUAL(gas.value, reference.value);
-	}
+	GasMeter::GasConsumption const gas = instructionGas(operands, Instruction::FRAMEDATACOPY, version);
+	BOOST_CHECK(!gas.isInfinite);
+	BOOST_CHECK_EQUAL(gas.value, reference.value);
 }
 
 BOOST_AUTO_TEST_CASE(approve_priced_like_return)
@@ -259,23 +254,22 @@ BOOST_AUTO_TEST_CASE(gas_reporting_opcodes_are_not_deterministic)
 
 BOOST_AUTO_TEST_CASE(payload_readers_are_deterministic)
 {
-	// Frame data and signature entries are fixed for the whole transaction, so reading them is
+	// Frame data is fixed for the whole transaction, and the set of proven claims is fixed once
+	// the proof frames have run, before any other frame executes. Reading either is therefore
 	// deterministic, exactly like reading calldata.
 	for (auto instruction: {
 		Instruction::FRAMEDATALOAD,
 		Instruction::FRAMEDATACOPY,
-		Instruction::SIGPARAM,
-		Instruction::SIGDATACOPY,
+		Instruction::HASCLAIM,
 	})
 	{
 		BOOST_CHECK(SemanticInformation::isDeterministic(AssemblyItem(instruction)));
 		BOOST_CHECK(SemanticInformation::otherState(instruction) == SemanticInformation::None);
 	}
-	// The copy variants are still not movable, because they write to memory.
+	// The copy variant is still not movable, because it writes to memory.
 	BOOST_CHECK(SemanticInformation::movable(Instruction::FRAMEDATALOAD));
-	BOOST_CHECK(SemanticInformation::movable(Instruction::SIGPARAM));
+	BOOST_CHECK(SemanticInformation::movable(Instruction::HASCLAIM));
 	BOOST_CHECK(!SemanticInformation::movable(Instruction::FRAMEDATACOPY));
-	BOOST_CHECK(!SemanticInformation::movable(Instruction::SIGDATACOPY));
 }
 
 BOOST_AUTO_TEST_CASE(approve_terminates_control_flow)
@@ -291,8 +285,7 @@ BOOST_AUTO_TEST_CASE(read_opcodes_do_not_terminate)
 		Instruction::FRAMEDATALOAD,
 		Instruction::FRAMEDATACOPY,
 		Instruction::FRAMEPARAM,
-		Instruction::SIGPARAM,
-		Instruction::SIGDATACOPY,
+		Instruction::HASCLAIM,
 	})
 	{
 		BOOST_CHECK(!SemanticInformation::terminatesControlFlow(inst));
@@ -303,13 +296,12 @@ BOOST_AUTO_TEST_CASE(read_opcodes_do_not_terminate)
 BOOST_AUTO_TEST_CASE(memory_effects)
 {
 	BOOST_CHECK(SemanticInformation::memory(Instruction::FRAMEDATACOPY) == SemanticInformation::Write);
-	BOOST_CHECK(SemanticInformation::memory(Instruction::SIGDATACOPY) == SemanticInformation::Write);
 	BOOST_CHECK(SemanticInformation::memory(Instruction::APPROVE) == SemanticInformation::Read);
-	// Pure reads of frame/tx/signature context do not touch memory.
+	// Pure reads of frame/tx/claim context do not touch memory.
 	BOOST_CHECK(SemanticInformation::memory(Instruction::TXPARAM) == SemanticInformation::None);
 	BOOST_CHECK(SemanticInformation::memory(Instruction::FRAMEPARAM) == SemanticInformation::None);
 	BOOST_CHECK(SemanticInformation::memory(Instruction::FRAMEDATALOAD) == SemanticInformation::None);
-	BOOST_CHECK(SemanticInformation::memory(Instruction::SIGPARAM) == SemanticInformation::None);
+	BOOST_CHECK(SemanticInformation::memory(Instruction::HASCLAIM) == SemanticInformation::None);
 }
 
 BOOST_AUTO_TEST_CASE(approve_classified_as_state_writer)
@@ -323,8 +315,7 @@ BOOST_AUTO_TEST_CASE(view_pure_function_restrictions)
 	BOOST_CHECK(SemanticInformation::invalidInPureFunctions(Instruction::FRAMEPARAM));
 	BOOST_CHECK(SemanticInformation::invalidInPureFunctions(Instruction::FRAMEDATALOAD));
 	BOOST_CHECK(SemanticInformation::invalidInPureFunctions(Instruction::FRAMEDATACOPY));
-	BOOST_CHECK(SemanticInformation::invalidInPureFunctions(Instruction::SIGPARAM));
-	BOOST_CHECK(SemanticInformation::invalidInPureFunctions(Instruction::SIGDATACOPY));
+	BOOST_CHECK(SemanticInformation::invalidInPureFunctions(Instruction::HASCLAIM));
 	BOOST_CHECK(SemanticInformation::invalidInViewFunctions(Instruction::APPROVE));
 }
 

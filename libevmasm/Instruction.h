@@ -190,8 +190,7 @@ enum class Instruction: uint8_t
 	FRAMEDATALOAD = 0xb1,     ///< EIP-8141: load data from call frame (offset, frameIndex → data)
 	FRAMEDATACOPY = 0xb2,     ///< EIP-8141: copy frame data to memory (memOffset, dataOffset, length, frameIndex)
 	FRAMEPARAM = 0xb3,        ///< EIP-8141: get frame parameter (frameIndex, param → value)
-	SIGPARAM = 0xb4,          ///< EIP-8141: get signature parameter (signatureIndex, param → value)
-	SIGDATACOPY = 0xb5,       ///< EIP-8141: copy signature data to memory (memOffset, dataOffset, length, signatureIndex)
+	HASCLAIM = 0xb4,          ///< EIP-8141: test whether the transaction proves a claim (verifier, key, msg → 0 or 1)
 
 	CREATE = 0xf0,            ///< create a new account with associated code
 	CALL,                     ///< message-call into an account
