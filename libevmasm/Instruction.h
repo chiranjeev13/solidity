@@ -192,8 +192,6 @@ enum class Instruction: uint8_t
 	FRAMEPARAM = 0xb3,        ///< EIP-8141: get frame parameter (frameIndex, param → value)
 	SIGPARAM = 0xb4,          ///< EIP-8141: get signature parameter (signatureIndex, param → value)
 	SIGDATACOPY = 0xb5,       ///< EIP-8141: copy signature data to memory (memOffset, dataOffset, length, signatureIndex)
-	TXTRACE = 0xb6,           ///< EIP-7906: get transaction state diff or event parameter (param, in2 → value)
-	EVENTDATACOPY = 0xb7,     ///< EIP-7906: copy event data to memory (eventIndex, memOffset, dataOffset, length)
 
 	CREATE = 0xf0,            ///< create a new account with associated code
 	CALL,                     ///< message-call into an account

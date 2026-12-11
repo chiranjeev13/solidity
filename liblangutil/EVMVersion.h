@@ -77,16 +77,6 @@ public:
 		return copy;
 	}
 
-	/// Returns a copy of this version with the EIP-7906 (Transaction Assertions) opcodes enabled.
-	/// EIP-7906 is a draft EIP that requires EIP-8141, because its opcodes are only valid inside
-	/// an ASSERT frame of a frame transaction, so enabling it enables EIP-8141 as well.
-	constexpr EVMVersion withEIP7906() const noexcept
-	{
-		EVMVersion copy = withEIP8141();
-		copy.m_eip7906Enabled = true;
-		return copy;
-	}
-
 	static auto constexpr allVersions() {
 		return std::array{
 			homestead(),
@@ -111,24 +101,16 @@ public:
 	static std::optional<EVMVersion> fromString(std::string const& _version)
 	{
 		std::string base = _version;
-		auto stripSuffix = [&](std::string const& _suffix)
+		bool eip8141 = false;
+		std::string const suffix = "+eip8141";
+		if (base.size() > suffix.size() && base.compare(base.size() - suffix.size(), suffix.size(), suffix) == 0)
 		{
-			if (base.size() <= _suffix.size() || base.compare(base.size() - _suffix.size(), _suffix.size(), _suffix) != 0)
-				return false;
-			base.resize(base.size() - _suffix.size());
-			return true;
-		};
-		// The suffixes are accepted in the order name() renders them. "+eip7906" implies
-		// "+eip8141", so the latter may be omitted.
-		bool const eip7906 = stripSuffix("+eip7906");
-		bool const eip8141 = stripSuffix("+eip8141");
+			base.resize(base.size() - suffix.size());
+			eip8141 = true;
+		}
 		for (auto const& v: allVersions())
 			if (base == v.name())
-			{
-				if (eip7906)
-					return v.withEIP7906();
 				return eip8141 ? v.withEIP8141() : v;
-			}
 		return std::nullopt;
 	}
 
@@ -165,8 +147,6 @@ public:
 			util::unreachable();
 		if (m_eip8141Enabled)
 			base += "+eip8141";
-		if (m_eip7906Enabled)
-			base += "+eip7906";
 		return base;
 	}
 
@@ -188,7 +168,6 @@ public:
 	bool supportsTransientStorage() const { return *this >= cancun(); }
 	bool hasSlotNum() const { return *this >= amsterdam(); }
 	bool hasEIP8141Opcodes() const { return m_eip8141Enabled; }
-	bool hasEIP7906Opcodes() const { return m_eip7906Enabled; }
 	constexpr size_t reachableStackDepth() const { return 16; }
 
 	bool hasOpcode(evmasm::Instruction _opcode) const;
@@ -222,7 +201,6 @@ private:
 
 	Version m_version = currentVersion;
 	bool m_eip8141Enabled = false;
-	bool m_eip7906Enabled = false;
 };
 
 }

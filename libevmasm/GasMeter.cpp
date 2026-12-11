@@ -137,13 +137,6 @@ GasMeter::GasConsumption GasMeter::estimateMax(AssemblyItem const& _item, bool _
 			gas += memoryGas(-1, -3);
 			gas += wordGas(GasCosts::copyGas, m_state->relativeStackElement(-3));
 			break;
-		case Instruction::EVENTDATACOPY:
-			// EIP-7906: priced like CALLDATACOPY, but the event index is the top-most operand,
-			// so the memory offset and the length sit one slot deeper, as for EXTCODECOPY.
-			gas = runGas(_item.instruction(), m_evmVersion);
-			gas += memoryGas(-1, -3);
-			gas += wordGas(GasCosts::copyGas, m_state->relativeStackElement(-3));
-			break;
 		case Instruction::LOG0:
 		case Instruction::LOG1:
 		case Instruction::LOG2:

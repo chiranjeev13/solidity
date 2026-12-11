@@ -71,10 +71,6 @@ bool EVMVersion::hasOpcode(Instruction _opcode) const
 	case Instruction::SIGPARAM:
 	case Instruction::SIGDATACOPY:
 		return hasEIP8141Opcodes();
-	// EIP-7906 opcodes
-	case Instruction::TXTRACE:
-	case Instruction::EVENTDATACOPY:
-		return hasEIP7906Opcodes();
 	default:
 		return true;
 	}

@@ -168,8 +168,7 @@ void UnusedStoreEliminator::visit(Statement const& _statement)
 		*instruction == Instruction::MCOPY ||
 		*instruction == Instruction::RETURNDATACOPY ||
 		*instruction == Instruction::FRAMEDATACOPY ||
-		*instruction == Instruction::SIGDATACOPY ||
-		*instruction == Instruction::EVENTDATACOPY;
+		*instruction == Instruction::SIGDATACOPY;
 	bool const isBlacklisted =
 		// Removing MCOPY is complicated because it's not just a store but also a load.
 		*instruction == Instruction::MCOPY ||
@@ -182,10 +181,7 @@ void UnusedStoreEliminator::visit(Statement const& _statement)
 		// as does a signature entry whose scheme is not ARBITRARY, so unlike calldatacopy
 		// these are not guaranteed to succeed and must never be removed.
 		*instruction == Instruction::FRAMEDATACOPY ||
-		*instruction == Instruction::SIGDATACOPY ||
-		// EIP-7906: halts outside of an ASSERT frame, on an out-of-bounds event index and on
-		// any out-of-bounds read of the event data, even one of length zero.
-		*instruction == Instruction::EVENTDATACOPY;
+		*instruction == Instruction::SIGDATACOPY;
 	bool const isSemanticCandidateForRemoval =
 		SemanticInformation::otherState(*instruction) != SemanticInformation::Write && (
 			SemanticInformation::storage(*instruction) == SemanticInformation::Write ||

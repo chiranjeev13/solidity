@@ -98,7 +98,6 @@ std::vector<SemanticInformation::Operation> SemanticInformation::readWriteOperat
 		return {op};
 	}
 	case Instruction::EXTCODECOPY:
-	case Instruction::EVENTDATACOPY: // EIP-7906: the event index comes first, like the address here
 	{
 		assertThrow(memory(_instruction) == Effect::Write, OptimizerException, "");
 		assertThrow(storage(_instruction) == Effect::None, OptimizerException, "");
@@ -373,7 +372,6 @@ bool SemanticInformation::isDeterministic(AssemblyItem const& _item)
 	case Instruction::SELFBALANCE: // depends on previous calls
 	case Instruction::TXPARAM: // depends on previous state growth (state_gas_left)
 	case Instruction::FRAMEPARAM: // depends on previous state growth and refills (gas_used)
-	case Instruction::TXTRACE: // depends on the state changes and logs made so far
 	case Instruction::EXTCODESIZE:
 	case Instruction::EXTCODEHASH:
 	case Instruction::RETURNDATACOPY: // depends on previous calls
@@ -407,7 +405,6 @@ bool SemanticInformation::movable(Instruction _instruction)
 	case Instruction::GAS:
 	case Instruction::TXPARAM:
 	case Instruction::FRAMEPARAM:
-	case Instruction::TXTRACE:
 		return false;
 	default:
 		return true;
@@ -448,7 +445,6 @@ SemanticInformation::Effect SemanticInformation::memory(Instruction _instruction
 	case Instruction::STATICCALL:
 	case Instruction::FRAMEDATACOPY:
 	case Instruction::SIGDATACOPY:
-	case Instruction::EVENTDATACOPY:
 		return SemanticInformation::Write;
 
 	case Instruction::CREATE:
@@ -560,8 +556,6 @@ SemanticInformation::Effect SemanticInformation::otherState(Instruction _instruc
 	// The other introspection opcodes only read the immutable transaction payload.
 	case Instruction::TXPARAM:
 	case Instruction::FRAMEPARAM:
-	// EIP-7906: reports the state diff and the logs of the transaction as of the time of the call.
-	case Instruction::TXTRACE:
 		// PC and GAS are specifically excluded here. Instructions such as CALLER, CALLVALUE,
 		// ADDRESS are excluded because they cannot change during execution.
 		return SemanticInformation::Read;
@@ -606,8 +600,6 @@ bool SemanticInformation::invalidInPureFunctions(Instruction _instruction)
 	case Instruction::FRAMEDATACOPY:
 	case Instruction::SIGPARAM:
 	case Instruction::SIGDATACOPY:
-	case Instruction::TXTRACE:
-	case Instruction::EVENTDATACOPY:
 		return true;
 	default:
 		break;
